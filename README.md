@@ -41,6 +41,7 @@ docker compose run --rm tools scenario all              # every scenario, then t
 docker compose run --rm tools scenario 11 --seed 42     # one scenario
 docker compose run --rm tools scenario 4 --size 500     # with more applicants (default 200)
 docker compose run --rm tools loadtest --size 1000
+docker compose run --rm tools journey APP0000001        # one candidate's events (does not erase data)
 ```
 
 The seed fixes the generated data and injected choices; timing and random ids still differ between runs.

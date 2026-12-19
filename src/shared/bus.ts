@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { hostname } from 'node:os';
+import { POLL_SCALE } from './config';
 import { db, rows, Tx } from './db';
 import { Envelope, upcast } from './events';
 import { newRedis, redis } from './redis';
@@ -29,7 +30,7 @@ export async function relay(producer: string) {
         await tx.execute(sql`UPDATE outbox SET published_at = now() WHERE seq IN (${sql.join(batch.map((r) => sql`${r.seq}`), sql`, `)})`);
         return batch.length;
       });
-      if (!sent) await sleep(100);
+      if (!sent) await sleep(100 * POLL_SCALE);
     } catch (e: any) {
       log('relay error', { error: e.message });
       await sleep(1000);

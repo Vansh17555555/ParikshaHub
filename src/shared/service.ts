@@ -1,10 +1,10 @@
 import { sql } from 'drizzle-orm';
 import { Express } from 'express';
 import { db, migrateService, rows } from './db';
-import { app, h, internal, listen } from './http';
+import { app, h, internal, json, listen } from './http';
 import { Consumers, consume, relay } from './bus';
 import { ensureBucket } from './storage';
-import { env, SERVICE } from './config';
+import { env, POLL_SCALE, SERVICE } from './config';
 import { log } from './trace';
 import { sleep } from './chaos';
 
@@ -31,6 +31,13 @@ export async function startService(def: ServiceDef) {
     published: await rows(sql`SELECT type, envelope->>'occurredAt' AS at, envelope->'payload' AS payload FROM outbox WHERE correlation_id = ${req.params.cid} ORDER BY seq LIMIT 200`),
     consumed: await rows(sql`SELECT type, consumer, processed_at AS at FROM processed_events WHERE correlation_id = ${req.params.cid} ORDER BY processed_at LIMIT 200`),
   })));
+  // One candidate's story: events this service published about them, and which of a list it consumed.
+  a.get('/internal/journey/:id', internal, h(async (req) => rows(sql`SELECT id, type, envelope->>'occurredAt' AS at FROM outbox
+    WHERE envelope->'payload' @> ${JSON.stringify({ applicantId: req.params.id })}::jsonb
+       OR envelope->'payload'->'rows' @> ${JSON.stringify([{ applicantId: req.params.id }])}::jsonb
+    ORDER BY seq LIMIT 100`)));
+  a.post('/internal/consumed', internal, json, h(async (req) => rows(sql`SELECT event_id AS id FROM processed_events
+    WHERE event_id IN (${sql.join((req.body.ids as string[]).map((i) => sql`${i}`), sql`, `)})`)));
   a.get('/internal/outbox-pending', internal, h(async () => ({
     pending: Number((await rows(sql`SELECT count(*) AS n FROM outbox WHERE published_at IS NULL`))[0].n),
   })));
@@ -59,7 +66,7 @@ export async function startWorker(name: string, run: () => Promise<void> | void)
 export function every(ms: number, fn: () => Promise<unknown>) {
   const tick = async () => {
     try { await fn(); } catch (e: any) { log('sweep error', { error: e.cause?.message ?? e.message }); }
-    setTimeout(tick, ms);
+    setTimeout(tick, ms * POLL_SCALE);
   };
-  setTimeout(tick, ms);
+  setTimeout(tick, ms * POLL_SCALE);
 }

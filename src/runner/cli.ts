@@ -3,7 +3,8 @@ import { reset } from '../seed/pipeline';
 import { redis } from '../shared/redis';
 import { checkInvariants } from './invariants';
 import { scenarios } from './scenarios';
-import { control, start } from './client';
+import { control, internal, start } from './client';
+import { SERVICES } from '../seed/pipeline';
 import { loadtest } from './loadtest';
 
 const arg = (name: string, d: number) => {
@@ -36,10 +37,24 @@ export async function runScenario(id: number, seed: number, n: number) {
   return { id, title: s.title, passed, error };
 }
 
+/** Prints the events about one candidate, in order, with who published and who consumed each. */
+async function journey(id: string): Promise<number> {
+  const events = (await Promise.all(SERVICES.map(async (s) => (await internal<any[]>(s, `/internal/journey/${id}`)).map((e) => ({ ...e, from: s })))))
+    .flat().sort((a, b) => a.at.localeCompare(b.at));
+  if (!events.length) { console.log(`no events for ${id}`); return 1; }
+  const consumed = await Promise.all(SERVICES.map(async (s) => ({
+    s, ids: new Set((await internal<any[]>(s, '/internal/consumed', { ids: events.map((e) => e.id) })).map((r) => r.id)),
+  })));
+  console.log(`\nJourney of ${id}\n\n${'published by'.padEnd(15)}${'event'.padEnd(24)}consumed by`);
+  for (const e of events) console.log(`${e.from.padEnd(15)}${e.type.padEnd(24)}${consumed.filter((c) => c.ids.has(e.id)).map((c) => c.s).join(', ') || '-'}`);
+  return 0;
+}
+
 async function main(): Promise<number> {
   const [cmd, what] = process.argv.slice(2);
   const seed = arg('seed', 42);
   if (cmd === 'test') return spawnSync('npx', ['vitest', 'run', ...process.argv.slice(3)], { stdio: 'inherit' }).status ?? 1;
+  if (cmd === 'journey') return journey(what ?? 'APP0000001');
   if (cmd === 'loadtest') return loadtest(arg('size', 1000), seed);
   if (cmd === 'scenario') {
     const ids = what === 'all' || !what ? Object.keys(scenarios).map(Number) : [Number(what)];
@@ -50,7 +65,7 @@ async function main(): Promise<number> {
     for (const r of results) console.log(`${String(r.id).padStart(8)}  ${r.passed ? 'PASS  ' : 'FAIL  '}  ${r.title}`);
     return results.every((r) => r.passed) ? 0 : 1;
   }
-  console.log('usage: tools scenario <n|all> [--seed 42] [--size 200] | tools test | tools loadtest [--size 1000]');
+  console.log('usage: tools scenario <n|all> [--seed 42] [--size 200] | tools test | tools journey APP0000001 | tools loadtest [--size 1000]');
   return 1;
 }
 
