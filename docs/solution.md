@@ -95,6 +95,7 @@ See the table in the [README](../README.md#scenario-status).
 - Nothing has been run at 9 lakh. Allocation, normalisation and publication load all rows into memory in one transaction, which needs batching or streaming at full scale.
 - Audit endpoints used by the tests return whole tables. They are internal, and would not survive full scale.
 - One Postgres, one Redis, one object store: each is a single point of failure.
+- Event streams in Redis are never trimmed, so memory grows with every event.
 - The gateway buffers proxied bodies and is the first thing to saturate on lookups.
 - Events are all version 1; scenario 17 is not demonstrated.
 - Attendance (scenario 15) is not built. A merit-list rebuild command (18) is not built.
