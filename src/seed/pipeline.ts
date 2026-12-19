@@ -106,9 +106,9 @@ export async function finalKey(w: World, changes: object[] = revisedChanges(w)) 
   await post('/api/scoring/keys', controller, { kind: 'final', changes });
 }
 
-export const normalise = () => waitFor('normalisation', () => post('/api/scoring/normalise', controller), 180_000);
-export const publish = (reason = '', publishAt?: string) =>
-  waitFor('publication', () => post<{ revision: number; publishAt: number; count: number }>('/api/results/publications', controller, { reason, publishAt }), 120_000);
+export const normalise = () => waitFor<{ normVersion: number }>('normalisation', () => post('/api/scoring/normalise', controller), 180_000);
+export const publish = (normVersion: number, reason = '', publishAt?: string) =>
+  waitFor('publication', () => post<{ revision: number; publishAt: number; count: number }>('/api/results/publications', controller, { normVersion, reason, publishAt }), 120_000);
 
 /** Everything from application to published result. */
 export async function fullRun(n: number, seed: number) {
@@ -120,8 +120,7 @@ export async function fullRun(n: number, seed: number) {
   await provisionalKey(w);
   await finalKey(w);
   await scored();
-  await normalise();
-  await publish();
+  await publish((await normalise()).normVersion);
   return w;
 }
 export { control };

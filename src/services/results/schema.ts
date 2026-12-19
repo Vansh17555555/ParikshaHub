@@ -13,6 +13,8 @@ export const normRuns = pgTable('norm_runs', {
   total: integer('total').notNull(),
 });
 
+export const keysSeen = pgTable('keys_seen', { version: integer('version').primaryKey() });
+
 // Results computed ahead of time. No public path reads this table.
 export const staged = pgTable('staged', {
   normVersion: integer('norm_version').notNull(),

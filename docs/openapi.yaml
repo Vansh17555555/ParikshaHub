@@ -1,0 +1,80 @@
+openapi: 3.0.3
+info:
+  title: ParikshaHub public and department API
+  version: 1.0.0
+  description: >
+    All paths are on the gateway. Errors are {"error": "..."}. Send x-correlation-id to set the trace id;
+    every response returns it. admin may call any role's endpoint.
+servers: [{ url: "http://localhost:8080" }]
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+security: [{ bearer: [] }]
+paths:
+  /auth/login:
+    post:
+      security: []
+      summary: Log in
+      requestBody: { content: { application/json: { schema: { type: object, properties: { username: { type: string }, password: { type: string } } } } } }
+      responses: { "200": { description: "{token, role, username}" }, "401": { description: wrong credentials } }
+  /public/time: { get: { security: [], summary: System time in ms, responses: { "200": { description: "{now}" } } } }
+  /api/applications/applicants:
+    post:
+      security: []
+      summary: Apply
+      requestBody: { content: { application/json: { schema: { type: object, required: [name, dob, phone, email, prefs], properties: { name: { type: string }, dob: { type: string, format: date }, phone: { type: string }, email: { type: string }, prefs: { type: array, items: { type: string }, minItems: 3, maxItems: 3 }, needsGround: { type: boolean }, needsScribe: { type: boolean }, waiver: { type: boolean } } } } } }
+      responses: { "200": { description: "{applicantId}" }, "400": { description: invalid } }
+  /api/applications/applicants/me: { get: { summary: My application (applicant), responses: { "200": { description: profile } } } }
+  /api/applications/applicants/me/photo:
+    get: { summary: My photo (applicant), responses: { "200": { description: image/png } } }
+    put: { summary: "Replace my photo; body {pngBase64} or empty for a generated one (applicant)", responses: { "200": { description: "{photoVersion}" } } }
+  /api/payments/pay:
+    post:
+      summary: Start or resume a payment (applicant)
+      requestBody: { content: { application/json: { schema: { type: object, properties: { purpose: { type: string, description: "exam_fee or objection:<objectionId>" } } } } } }
+      responses: { "200": { description: "{orderId, status: PENDING|PAID, amount}" }, "404": { description: nothing due } }
+  /api/payments/callback: { post: { security: [], summary: "Gateway callback {orderId, status}. The status is checked with the gateway, never trusted.", responses: { "200": { description: ok } } } }
+  /api/payments/me: { get: { summary: My orders and ledger (applicant), responses: { "200": { description: ok } } } }
+  /api/allocation/run: { post: { summary: Queue an allocation run (controller), responses: { "200": { description: queued } } } }
+  /api/allocation/status: { get: { summary: Counts, unallocated list and result hash (controller), responses: { "200": { description: ok } } } }
+  /api/allocation/verify: { get: { summary: "Recompute from scratch and compare hashes (controller)", responses: { "200": { description: "{stored, recomputed, identical}" } } } }
+  /api/allocation/centres: { get: { summary: Centres and occupancy (controller, centre), responses: { "200": { description: ok } } } }
+  /api/allocation/centres/{id}/cancel:
+    post: { summary: Cancel a centre (controller, centre), parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { "200": { description: cancelled }, "404": { description: no such centre } } }
+  /api/admitcards/release: { post: { summary: Start card generation (controller), responses: { "200": { description: progress } } } }
+  /api/admitcards/progress: { get: { summary: "{total, done, urgent_waiting} (controller, centre)", responses: { "200": { description: ok } } } }
+  /api/results/cards/me: { get: { summary: Where my admit card is (applicant), responses: { "200": { description: "{status, version, centre, shift, seatNo}" } } } }
+  /api/results/cards/me/pdf: { get: { summary: Download my admit card (applicant), responses: { "200": { description: application/pdf }, "404": { description: no valid card } } } }
+  /api/results/verify/{token}:
+    get: { security: [], summary: QR check, parameters: [{ name: token, in: path, required: true, schema: { type: string } }], responses: { "200": { description: "{valid, reason} or {valid, rollNo, masked name, centre, shift}" } } }
+  /api/scanning/uploads:
+    post:
+      summary: Announce a sheet image; returns chunks already received (hub)
+      requestBody: { content: { application/json: { schema: { type: object, properties: { sha256: { type: string }, size: { type: integer }, chunkSize: { type: integer }, batchId: { type: string } } } } } }
+      responses: { "200": { description: "{complete, duplicate?, chunkSize, received[]}" } }
+  /api/scanning/uploads/{sha}/chunks/{n}:
+    put: { summary: Send one chunk (hub), parameters: [{ name: sha, in: path, required: true, schema: { type: string } }, { name: n, in: path, required: true, schema: { type: integer } }], requestBody: { content: { application/octet-stream: { schema: { type: string, format: binary } } } }, responses: { "200": { description: ok } } }
+  /api/scanning/uploads/{sha}/complete:
+    post: { summary: Assemble and verify (hub), parameters: [{ name: sha, in: path, required: true, schema: { type: string } }], responses: { "200": { description: "{complete, duplicate}" }, "409": { description: missing chunks }, "422": { description: checksum mismatch } } }
+  /api/scanning/review: { get: { summary: Sheets waiting for a person (examiner), responses: { "200": { description: list } } } }
+  /api/scanning/review/{id}/image: { get: { summary: Sheet image (examiner), parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { "200": { description: image/png } } } }
+  /api/scanning/review/{id}:
+    post: { summary: "{action: accept, applicantId} or {action: discard} (examiner)", parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { "200": { description: ok }, "409": { description: not in review } } }
+  /api/scoring/keys: { post: { summary: "{kind: provisional|final, keys} or {kind, changes:[{shift,question,accept|dropped}]} (controller)", responses: { "200": { description: "{version, kind}" } } } }
+  /api/scoring/status: { get: { summary: "Key version, unscored, reviews, total (controller, examiner)", responses: { "200": { description: ok } } } }
+  /api/scoring/normalise: { post: { summary: Compute normalised marks (controller), responses: { "200": { description: "{normVersion, keyVersion, total}" }, "409": { description: not every sheet is scored } } } }
+  /api/scoring/objections: { post: { summary: "{question} (applicant)", responses: { "200": { description: "{objectionId}" }, "409": { description: objections closed } } } }
+  /api/scoring/objections/me: { get: { summary: My objections (applicant), responses: { "200": { description: list } } } }
+  /api/results/publications:
+    get: { summary: Revisions (controller), responses: { "200": { description: list } } }
+    post: { summary: "{normVersion, publishAt?, reason} (controller). normVersion comes from normalise; reason is required for a correction.", responses: { "200": { description: "{revision, publishAt, count}" }, "409": { description: not complete } } }
+  /api/results/me: { get: { summary: My result with why marks changed and earlier revisions (applicant), responses: { "200": { description: ok }, "404": { description: not published } } } }
+  /api/results/me/sheet: { get: { summary: My answer sheet after publication (applicant), responses: { "200": { description: image/png } } } }
+  /api/results/department: { get: { summary: Candidates selected for my posts (department), responses: { "200": { description: "{revision, selected[]}" } } } }
+  /api/notifications/feed:
+    get: { summary: Selection changes after a cursor (department), parameters: [{ name: cursor, in: query, schema: { type: integer } }], responses: { "200": { description: "{items[], cursor}" } } }
+  /api/notifications/alerts: { get: { summary: Rejected sheet alerts (hub, examiner), responses: { "200": { description: list } } } }
+  /api/notifications/me: { get: { summary: My notifications (applicant), responses: { "200": { description: list } } } }
+  /admin/clock: { post: { summary: "{set: ISO} | {advanceMs} | {reset: true} (admin)", responses: { "200": { description: "{now}" } } } }
+  /admin/trace/{cid}: { get: { summary: Events published and consumed for one correlation id (admin), parameters: [{ name: cid, in: path, required: true, schema: { type: string } }], responses: { "200": { description: per service } } } }
+  /admin/queues: { get: { summary: Queue depths and dead events (admin), responses: { "200": { description: ok } } } }

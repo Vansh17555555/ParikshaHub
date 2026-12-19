@@ -9,7 +9,7 @@ import { get } from '../../shared/storage';
 import { readCardToken } from '../../shared/auth';
 import { log } from '../../shared/trace';
 import { rank } from '../../domain/scoring';
-import { cardView, normRuns, people, posts, publications, reviews, sheetsSeen, staged } from './schema';
+import { cardView, keysSeen, normRuns, people, posts, publications, reviews, sheetsSeen, staged } from './schema';
 
 interface Pub { revision: number; publishAt: number }
 
@@ -41,11 +41,14 @@ async function resultFor(applicantId: string) {
   return { ...data, history };
 }
 
-async function publish(publishAt: number | undefined, reason: string) {
+/** The caller names the normalisation run, so a run still in flight is never replaced by an older one. */
+async function publish(normVersion: number, publishAt: number | undefined, reason: string) {
   return db().transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(3001)`);
-    const [run] = await tx.select().from(normRuns).orderBy(sql`norm_version DESC`).limit(1);
-    if (!run) throw new HttpError(409, 'no normalisation run');
+    const [run] = await tx.select().from(normRuns).where(eq(normRuns.normVersion, normVersion));
+    if (!run) throw new HttpError(409, 'the marks of that normalisation run have not arrived');
+    const [newest] = await rows<{ v: number }>(sql`SELECT max(version) AS v FROM keys_seen`, tx);
+    if (newest.v > run.keyVersion) throw new HttpError(409, 'there is a newer answer key than the one behind this run');
     const data = await tx.select().from(staged).where(eq(staged.normVersion, run.normVersion));
     const [check] = await rows<{ missing: number; open: number }>(sql`SELECT
       (SELECT count(*) FROM sheets_seen s WHERE NOT EXISTS (SELECT 1 FROM staged x WHERE x.norm_version = ${run.normVersion} AND x.sheet_id = s.sheet_id))::int AS missing,
@@ -54,6 +57,7 @@ async function publish(publishAt: number | undefined, reason: string) {
     if (data.length !== run.total) throw new HttpError(409, `marks still arriving: ${data.length}/${run.total}`);
     if (check.missing || check.open) throw new HttpError(409, `not every sheet is scored: ${check.missing} unscored, ${check.open} in review`);
     const [prev] = await tx.select().from(publications).orderBy(sql`revision DESC`).limit(1);
+    if (prev && prev.normVersion >= run.normVersion) throw new HttpError(409, 'that run or a newer one is already published');
     if (prev && !prev.announced) throw new HttpError(409, 'the previous revision is not live yet');
     if (prev && !reason) throw new HttpError(400, 'a correction needs a reason');
     const revision = (prev?.revision ?? 0) + 1;
@@ -127,6 +131,7 @@ void startService({
       },
     },
     scoring: {
+      KeyPublished: async (tx, p) => { await tx.insert(keysSeen).values({ version: p.version }).onConflictDoNothing(); },
       MarksComputed: async (tx, p) => {
         await tx.insert(normRuns).values({ normVersion: p.normVersion, keyVersion: p.keyVersion, keyKind: p.keyKind, total: p.total }).onConflictDoNothing();
         await tx.insert(staged).values(p.rows.map((r: any) => ({
@@ -144,8 +149,11 @@ void startService({
   },
   routes: (a) => {
     a.post('/internal/posts', internal, json, h(async (req) => { await db().insert(posts).values(req.body.posts).onConflictDoNothing(); }));
-    a.post('/publications', auth('controller'), json, h(async (req) =>
-      publish(req.body?.publishAt ? new Date(req.body.publishAt).getTime() : undefined, String(req.body?.reason ?? ''))));
+    a.post('/publications', auth('controller'), json, h(async (req) => {
+      const normVersion = Number(req.body?.normVersion);
+      if (!normVersion) throw new HttpError(400, 'normVersion is required (returned by normalise)');
+      return publish(normVersion, req.body.publishAt ? new Date(req.body.publishAt).getTime() : undefined, String(req.body.reason ?? ''));
+    }));
     a.get('/publications', auth('controller'), h(async () => db().select().from(publications).orderBy(publications.revision)));
     a.get('/me', auth('applicant'), h(async (req) => resultFor(req.user!.sub)));
     a.get('/me/sheet', auth('applicant'), h(async (req, res) => {

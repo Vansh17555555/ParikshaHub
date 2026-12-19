@@ -20,8 +20,8 @@ function actions(role: string, v: string): { title: string; needs?: string; item
     controller: [
       { title: 'Allocation and admit cards', items: [post('Run allocation', '/api/allocation/run'), get('Allocation status', '/api/allocation/status'), get('Verify determinism', '/api/allocation/verify'),
         post('Release admit cards', '/api/admitcards/release'), get('Card progress', '/api/admitcards/progress')] },
-      { title: 'Scoring and publication', needs: 'reason (for a correction)', items: [get('Scoring status', '/api/scoring/status'), post('Normalise', '/api/scoring/normalise'),
-        post('Publish now', '/api/results/publications', () => ({ reason: v })), get('Publications', '/api/results/publications')] },
+      { title: 'Scoring and publication', needs: 'normVersion, then a reason for a correction', items: [get('Scoring status', '/api/scoring/status'), post('Normalise', '/api/scoring/normalise'),
+        post('Publish now', '/api/results/publications', () => ({ normVersion: Number(v.split(' ')[0]), reason: v.split(' ').slice(1).join(' ') })), get('Publications', '/api/results/publications')] },
     ],
     centre: [{ title: 'Centres', needs: 'centre id', items: [get('List centres', '/api/allocation/centres'), post('Cancel this centre', `/api/allocation/centres/${v}/cancel`), get('Card progress', '/api/admitcards/progress')] }],
     examiner: [{ title: 'Review queue', needs: 'sheetId applicantId', items: [get('Sheets to review', '/api/scanning/review'),

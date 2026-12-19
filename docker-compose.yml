@@ -12,6 +12,7 @@ x-env: &env
   SMS_TIMEOUT_MS: "60000"
   WA_TIMEOUT_MS: "300000"
   CARD_CONCURRENCY: ${CARD_CONCURRENCY:-8}
+  SCORE_BATCH: ${SCORE_BATCH:-10}
 
 x-app: &app
   image: parikshahub:local

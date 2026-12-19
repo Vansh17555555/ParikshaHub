@@ -89,7 +89,7 @@ async function deliverToDepartment({ seq }: { seq: number }) {
 
 void startWorker('notifications', () => {
   // The limiter is shared by all worker copies through Redis.
-  work('notify-sms', 20, send, { max: num('SMS_PER_SEC', 100), duration: 1000 });
+  work('notify-sms', 20, send, { max: Math.floor(num('SMS_PER_SEC', 100) * 0.09), duration: 100 }); // smooth, a little under the vendor's limit
   work('notify-whatsapp', 20, send, { max: 500, duration: 1000 });
   work('notify-email', 20, send, { max: 500, duration: 1000 });
   work('notify-dept', 5, deliverToDepartment);
