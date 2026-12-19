@@ -1,0 +1,246 @@
+name: parikshahub
+
+x-env: &env
+  REDIS_URL: redis://redis:6379
+  S3_ENDPOINT: http://s3:8333
+  AUTH_SECRET: ${AUTH_SECRET:-local-dev-auth-secret}
+  INTERNAL_KEY: ${INTERNAL_KEY:-local-dev-internal-key}
+  DEMO_PASSWORD: ${DEMO_PASSWORD:-demo1234}
+  PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+  ALLOW_RESET: ${ALLOW_RESET:-true}
+  RESULT_SMS_LIMIT: ${RESULT_SMS_LIMIT:-180000}
+  SMS_TIMEOUT_MS: "60000"
+  WA_TIMEOUT_MS: "300000"
+  CARD_CONCURRENCY: ${CARD_CONCURRENCY:-8}
+
+x-app: &app
+  image: parikshahub:local
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+    interval: 3s
+    timeout: 3s
+    retries: 40
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    s3: { condition: service_healthy }
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    command: ["postgres", "-c", "max_connections=400"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-postgres}
+      SERVICE_DB_PASSWORD: ${SERVICE_DB_PASSWORD:-local-dev-service}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    healthcheck:
+      test: ["CMD", "psql", "-h", "127.0.0.1", "-U", "postgres", "-d", "gateway", "-c", "select 1"]
+      interval: 3s
+      retries: 40
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 40
+
+  # Free, self-hosted, S3-compatible object store.
+  s3:
+    image: chrislusf/seaweedfs:4.58
+    command: ["server", "-dir=/data", "-s3", "-ip=s3", "-ip.bind=0.0.0.0", "-master.volumeSizeLimitMB=256", "-volume.max=50"]
+    volumes: [s3data:/data]
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8333"]
+      interval: 3s
+      retries: 40
+
+  applications:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: applications
+      DATABASE_URL: postgres://applications:${SERVICE_DB_PASSWORD:-local-dev-service}@postgres:5432/applications
+
+  payments:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: payments
+      DATABASE_URL: postgres://payments:${SERVICE_DB_PASSWORD:-local-dev-service}@postgres:5432/payments
+
+  allocation:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: allocation
+      DATABASE_URL: postgres://allocation:${SERVICE_DB_PASSWORD:-local-dev-service}@postgres:5432/allocation
+
+  admitcards:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: admitcards
+      DATABASE_URL: postgres://admitcards:${SERVICE_DB_PASSWORD:-local-dev-service}@postgres:5432/admitcards
+
+  scanning:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: scanning
+      DATABASE_URL: postgres://scanning:${SERVICE_DB_PASSWORD:-local-dev-service}@postgres:5432/scanning
+
+  scoring:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: scoring
+      DATABASE_URL: postgres://scoring:${SERVICE_DB_PASSWORD:-local-dev-service}@postgres:5432/scoring
+
+  results:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: results
+      DATABASE_URL: postgres://results:${SERVICE_DB_PASSWORD:-local-dev-service}@postgres:5432/results
+
+  notifications:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: notifications
+      DATABASE_URL: postgres://notifications:${SERVICE_DB_PASSWORD:-local-dev-service}@postgres:5432/notifications
+
+  gateway:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: gateway
+      DATABASE_URL: postgres://gateway:${SERVICE_DB_PASSWORD:-local-dev-service}@postgres:5432/gateway
+    build: .
+    ports: ["${PORT_PUBLIC:-8080}:3000"]
+
+  worker-payments:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: payments-worker
+      DATABASE_URL: postgres://payments:${SERVICE_DB_PASSWORD:-local-dev-service}@postgres:5432/payments
+
+  worker-allocation:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: allocation-worker
+      DATABASE_URL: postgres://allocation:${SERVICE_DB_PASSWORD:-local-dev-service}@postgres:5432/allocation
+
+  worker-admitcards:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: admitcards-worker
+      DATABASE_URL: postgres://admitcards:${SERVICE_DB_PASSWORD:-local-dev-service}@postgres:5432/admitcards
+
+  worker-scanning:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: scanning-worker
+      DATABASE_URL: postgres://scanning:${SERVICE_DB_PASSWORD:-local-dev-service}@postgres:5432/scanning
+
+  worker-scoring:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: scoring-worker
+      DATABASE_URL: postgres://scoring:${SERVICE_DB_PASSWORD:-local-dev-service}@postgres:5432/scoring
+
+  worker-notifications:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: notifications-worker
+      DATABASE_URL: postgres://notifications:${SERVICE_DB_PASSWORD:-local-dev-service}@postgres:5432/notifications
+
+  sim-payment:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: sim-payment
+
+  sim-sms:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: sim-sms
+
+  sim-whatsapp:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: sim-whatsapp
+
+  sim-department:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: sim-department
+
+  sim-hub:
+    <<: *app
+    environment:
+      <<: *env
+      SERVICE: sim-hub
+
+  # Loads demo data once, on an empty system.
+  seed:
+    image: parikshahub:local
+    command: ["node", "dist/src/seed/demo.js"]
+    environment:
+      <<: *env
+      SERVICE: seed
+      DEMO_APPLICANTS: ${DEMO_APPLICANTS:-300}
+    restart: on-failure
+    depends_on:
+      applications: { condition: service_healthy }
+      payments: { condition: service_healthy }
+      allocation: { condition: service_healthy }
+      admitcards: { condition: service_healthy }
+      scanning: { condition: service_healthy }
+      scoring: { condition: service_healthy }
+      results: { condition: service_healthy }
+      notifications: { condition: service_healthy }
+      gateway: { condition: service_healthy }
+      worker-payments: { condition: service_healthy }
+      worker-allocation: { condition: service_healthy }
+      worker-admitcards: { condition: service_healthy }
+      worker-scanning: { condition: service_healthy }
+      worker-scoring: { condition: service_healthy }
+      worker-notifications: { condition: service_healthy }
+      sim-payment: { condition: service_healthy }
+      sim-sms: { condition: service_healthy }
+      sim-whatsapp: { condition: service_healthy }
+      sim-department: { condition: service_healthy }
+      sim-hub: { condition: service_healthy }
+
+  # Tests, scenario runner and load test: docker compose run --rm tools <command>
+  tools:
+    image: parikshahub:local
+    profiles: ["tools"]
+    entrypoint: ["node", "dist/src/runner/cli.js"]
+    environment:
+      <<: *env
+      SERVICE: tools
+    volumes:
+      # Lets the scenario runner kill and restart containers. Local and test use only.
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  pgdata:
+  redisdata:
+  s3data:
