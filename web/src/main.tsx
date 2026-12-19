@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { AnswerKeys, Apply, SheetUpload } from './forms';
 
 type Session = { token: string; role: string; username: string };
 type Action = { label: string; path: string; method?: string; body?: () => unknown; file?: boolean };
@@ -26,7 +27,7 @@ function actions(role: string, v: string): { title: string; needs?: string; item
     centre: [{ title: 'Centres', needs: 'centre id', items: [get('List centres', '/api/allocation/centres'), post('Cancel this centre', `/api/allocation/centres/${v}/cancel`), get('Card progress', '/api/admitcards/progress')] }],
     examiner: [{ title: 'Review queue', needs: 'sheetId applicantId', items: [get('Sheets to review', '/api/scanning/review'),
       post('Accept', `/api/scanning/review/${v.split(' ')[0]}`, () => ({ action: 'accept', applicantId: v.split(' ')[1] })),
-      post('Discard', `/api/scanning/review/${v.split(' ')[0]}`, () => ({ action: 'discard' })), get('Alerts', '/api/notifications/alerts')] }],
+      post('Discard', `/api/scanning/review/${v.split(' ')[0]}`, () => ({ action: 'discard' })), { label: 'View image', path: `/api/scanning/review/${v.split(' ')[0]}/image`, file: true }, get('Alerts', '/api/notifications/alerts')] }],
     hub: [{ title: 'Scanning hub', items: [get('Alerts about my uploads', '/api/notifications/alerts')] }],
     department: [{ title: 'Selections', items: [get('Selected candidates', '/api/results/department'), get('Change feed', '/api/notifications/feed?cursor=0')] }],
     admin: [{ title: 'Operations', needs: 'correlation id or minutes to advance', items: [get('Queues', '/admin/queues'), get('Trace this id', `/admin/trace/${v}`),
@@ -68,6 +69,7 @@ function App() {
   };
 
   if (!s) return (
+    <>
     <form onSubmit={login}>
       <h1>ParikshaHub</h1>
       <p>Saptagiri State Recruitment Board (fictional). Demo logins are in the README.</p>
@@ -76,6 +78,8 @@ function App() {
       <button>Log in</button>
       <pre>{out}</pre>
     </form>
+    <Apply onApplied={(id) => setUsername(id)} />
+    </>
   );
   return (
     <>
@@ -88,6 +92,8 @@ function App() {
           {g.items.map((a) => <button key={a.label} onClick={() => run(a)}>{a.label}</button>)}
         </section>
       ))}
+      {s.role === 'controller' && <AnswerKeys token={s.token} show={setOut} />}
+      {s.role === 'hub' && <SheetUpload token={s.token} show={setOut} />}
       <pre>{out}</pre>
     </>
   );

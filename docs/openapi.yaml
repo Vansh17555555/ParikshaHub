@@ -56,6 +56,8 @@ paths:
     put: { summary: Send one chunk (hub), parameters: [{ name: sha, in: path, required: true, schema: { type: string } }, { name: n, in: path, required: true, schema: { type: integer } }], requestBody: { content: { application/octet-stream: { schema: { type: string, format: binary } } } }, responses: { "200": { description: ok } } }
   /api/scanning/uploads/{sha}/complete:
     post: { summary: Assemble and verify (hub), parameters: [{ name: sha, in: path, required: true, schema: { type: string } }], responses: { "200": { description: "{complete, duplicate}" }, "409": { description: missing chunks }, "422": { description: checksum mismatch } } }
+  /api/scanning/sample:
+    get: { summary: A synthetic sheet image to upload (hub), parameters: [{ name: roll, in: query, schema: { type: string } }, { name: smudged, in: query, schema: { type: boolean } }], responses: { "200": { description: image/png } } }
   /api/scanning/review: { get: { summary: Sheets waiting for a person (examiner), responses: { "200": { description: list } } } }
   /api/scanning/review/{id}/image: { get: { summary: Sheet image (examiner), parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { "200": { description: image/png } } } }
   /api/scanning/review/{id}:

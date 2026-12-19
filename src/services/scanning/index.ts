@@ -7,6 +7,8 @@ import { auth, h, HttpError, internal, json } from '../../shared/http';
 import { startService } from '../../shared/service';
 import { enqueue } from '../../shared/queue';
 import { get, put } from '../../shared/storage';
+import { drawSheet } from '../../domain/sheet';
+import { rng } from '../../domain/random';
 import { batchItems, chunks, sheets, uploads } from './schema';
 
 const chunkKey = (sha: string, n: number) => `chunks/${sha}/${n}`;
@@ -53,6 +55,13 @@ void startService({
       const added = await db().insert(sheets).values({ sheetId: sha, hubId, imageKey }).onConflictDoNothing().returning();
       if (added.length) await enqueue('ingest', [{ id: sha, data: { sheetId: sha } }]);
       return { complete: true, duplicate: !added.length };
+    }));
+    // Sheets are synthetic in this project, so the hub screen can ask for one to upload.
+    a.get('/sample', auth('hub'), h(async (req, res) => {
+      const roll = String(req.query.roll ?? '');
+      if (!/^APP\d{7}$/.test(roll)) throw new HttpError(400, 'roll must look like APP0000001');
+      const r = rng(Date.now());
+      res.type('png').send(drawSheet(roll, Array.from({ length: 150 }, () => [r.int(4)]), { smudged: req.query.smudged === 'true' }));
     }));
     a.get('/review', auth('examiner'), h(async () =>
       db().select({ sheetId: sheets.sheetId, reason: sheets.reason, applicantId: sheets.applicantId }).from(sheets).where(eq(sheets.status, 'REVIEW')).limit(200)));
