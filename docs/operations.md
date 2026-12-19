@@ -2,7 +2,17 @@
 
 ## 1. Deployed setup
 
-**Not deployed to a public URL yet.** The intended setup is the Compose file on one VM with Caddy in front for HTTPS (`docker-compose.prod.yml`): only the gateway is reachable; databases, Redis, the object store and simulators stay on the internal network.
+https://34-93-106-140.sslip.io
+
+| Item | Value |
+|---|---|
+| Server | one Google Compute Engine `e2-small` (2 shared vCPU, 2 GB, 4 GB swap), Mumbai, 30 GB disk |
+| Network | its own VPC; only ports 80, 443 and 22 are open; no cloud service account |
+| HTTPS | Caddy with a Let's Encrypt certificate, hostname from sslip.io |
+| Software | the same Compose file, plus `docker-compose.prod.yml` and `POLL_SCALE=5` |
+| Secrets | generated on the server, in `/opt/parikshahub/.env`, not in the repository |
+
+**This server is too small for the system, and it shows.** All 23 processes fit in memory (about 1.6 GB plus some swap), but a shared-core CPU cannot keep up while they start: load passed 60 on 2 CPUs, the demo data load timed out and resumed several times, and sheet upload ran below 1 per second (18 per second on the laptop). Use 4 GB and dedicated cores for anything beyond a demonstration. The load test numbers below are from a laptop, **not** from this server.
 
 ## 2. Measured numbers
 
@@ -98,6 +108,7 @@ Assumed list prices for planning, not quotes.
 | Setup | Cost |
 |---|---|
 | Demo: one free-tier VM | 0 |
-| Demo: one paid 4 vCPU, 8 GB VM | about US$25 to 50 |
+| Demo: the current `e2-small` with disk and address | about US$20 |
+| Demo: a comfortable 4 vCPU, 8 GB VM | about US$50 to 100 |
 | Production: 3 app VMs, managed Postgres and Redis with replicas, object storage, load balancer | about US$500 to 900 |
 | Per exam: 9 lakh result messages (SMS about ₹0.2, WhatsApp about ₹0.8) | about ₹6 to 7 lakh |

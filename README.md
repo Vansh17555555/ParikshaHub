@@ -2,7 +2,7 @@
 
 Exam platform for the fictional Saptagiri State Recruitment Board: application, fee, centre allocation, admit cards, sheet upload, scoring, objections, results and notifications.
 
-- **Live URL:** _not deployed yet_
+- **Live URL:** https://34-93-106-140.sslip.io (demo logins below; a small server, so the first pages can be slow)
 - **Walkthrough video:** _not recorded yet_
 
 ## Run it
@@ -80,6 +80,8 @@ Queue depths: log in as `admin` → Queues. Every response carries `x-correlatio
 | 18 | Rebuild merit list | **Not built** | |
 
 ## Public deployment
+
+On a 2 GB server set `POLL_SCALE=5` in `.env`; it works but is slow. 4 GB or more is better.
 
 **Free, always on (for example an Oracle Cloud "Always Free" VM, or any VPS with 8 GB):**
 
