@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env
+*.log
+docs/brief.pdf
+web/dist/
+loadtest/results/
