@@ -1,0 +1,11 @@
+# Public server: HTTPS in front of the gateway. Use with a .env file (see .env.example).
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: ["caddy", "reverse-proxy", "--from", "${DOMAIN:?set DOMAIN in .env}", "--to", "gateway:3000"]
+    ports: ["80:80", "443:443"]
+    volumes: [caddydata:/data]
+volumes:
+  caddydata:

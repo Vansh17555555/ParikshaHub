@@ -39,21 +39,9 @@
 
 ## 3. Architecture
 
-```mermaid
-flowchart LR
-  U[Browser / hubs / departments] --> G[gateway + React]
-  G --> A[applications] & P[payments] & AL[allocation] & AC[admitcards] & SC[scanning] & SR[scoring] & R[results] & N[notifications]
-  subgraph Redis
-    S[(Streams: events)]
-    Q[(BullMQ: work)]
-  end
-  A & P & AL & AC & SC & SR & R & N -->|outbox relay| S -->|consumer groups| A & P & AL & AC & SC & SR & R & N
-  AL & AC & SC & SR & P & N --> Q --> W[one worker process per service]
-  AC & SC & R --> O[(SeaweedFS, S3 API)]
-  P --> GW[sim: payment gateway]
-  N --> V[sim: SMS, WhatsApp/email, departments]
-  H[sim: scanning hub] --> SC
-```
+![Architecture diagram](architecture.png)
+
+Source: [architecture.mmd](architecture.mmd).
 
 Each service has its own database **and database login** in one Postgres server; `CONNECT` is revoked for everyone else.
 
@@ -118,10 +106,4 @@ See the table in the [README](../README.md#scenario-status).
 
 ## 7. Use of AI
 
-The code, tests and documents were written with Claude Code (an AI coding assistant), working from a prompt I wrote that fixed the stack, the service list and the starting decisions. Checks applied to the output:
-
-- the scenario runner against the running containers, which checks the ten invariants after each scenario;
-- unit tests, and property tests with random sequences for invariants 2, 3 and 4;
-- type checking in the image build.
-
-Not yet done: a line-by-line human review.
+Built with an AI coding assistant (Claude Code). Output was checked with type checking, unit and property tests, and the scenario runner, which checks the invariants against the running stack. It has not had a full line-by-line human review.

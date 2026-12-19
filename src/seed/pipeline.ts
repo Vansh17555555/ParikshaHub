@@ -110,17 +110,23 @@ export const normalise = () => waitFor<{ normVersion: number }>('normalisation',
 export const publish = (normVersion: number, reason = '', publishAt?: string) =>
   waitFor('publication', () => post<{ revision: number; publishAt: number; count: number }>('/api/results/publications', controller, { normVersion, reason, publishAt }), 120_000);
 
-/** Everything from application to published result. */
+/** Everything from application to published result, reporting how long each stage took. */
 export async function fullRun(n: number, seed: number) {
-  const w = await setup(n, seed);
-  await payFees(w);
-  const seats = (await allocate(w)).seats.length;
-  await release(seats);
-  await uploadAll(w);
-  await provisionalKey(w);
-  await finalKey(w);
-  await scored();
-  await publish((await normalise()).normVersion);
+  const timed = async <T>(stage: string, fn: () => Promise<T>) => {
+    const t = Date.now();
+    const out = await fn();
+    console.log(`stage ${stage.padEnd(28)} ${((Date.now() - t) / 1000).toFixed(1).padStart(7)} s`);
+    return out;
+  };
+  const w = await timed('register', () => setup(n, seed));
+  await timed('pay fees', () => payFees(w));
+  const seats = (await timed('allocate', () => allocate(w))).seats.length;
+  await timed(`generate ${seats} admit cards`, () => release(seats, 1_800_000));
+  await timed('upload and ingest sheets', () => uploadAll(w));
+  await timed('score (provisional key)', () => provisionalKey(w));
+  await timed('re-score (final key)', async () => { await finalKey(w); await scored(1_800_000); });
+  const run = await timed('normalise', () => normalise());
+  await timed('publish', () => publish(run.normVersion));
   return w;
 }
 export { control };

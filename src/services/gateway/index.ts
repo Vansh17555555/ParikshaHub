@@ -19,7 +19,9 @@ const demoHash = hashPassword(PASSWORD);
 const departments = Array.from({ length: 40 }, (_, i) => `D${String(i + 1).padStart(2, '0')}`);
 const STAFF: [string, Role][] = [['admin', 'admin'], ['controller', 'controller'], ['examiner', 'examiner'], ['centre', 'centre'], ['hub1', 'hub'], ['hub2', 'hub'],
   ...departments.map((d): [string, Role] => [d, 'department'])];
-const seedStaff = () => db().insert(users).values(STAFF.map(([username, role]) => ({ username, role, password: demoHash }))).onConflictDoNothing();
+// The admin can move the clock, so a public deployment gives it its own password.
+const adminHash = env('ADMIN_PASSWORD') ? hashPassword(env('ADMIN_PASSWORD')) : demoHash;
+const seedStaff = () => db().insert(users).values(STAFF.map(([username, role]) => ({ username, role, password: role === 'admin' ? adminHash : demoHash }))).onConflictDoNothing();
 
 async function proxy(req: express.Request, res: express.Response) {
   const service = String(req.params.service);

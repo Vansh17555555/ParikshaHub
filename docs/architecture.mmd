@@ -1,0 +1,19 @@
+flowchart TB
+  U["Browser, hubs, departments"] --> G["gateway + React UI"]
+  G --> SVC
+  subgraph SVC["Services: each has its own database and login"]
+    A["applications"]
+    P["payments"]
+    AL["allocation"]
+    AC["admitcards"]
+    SC["scanning"]
+    SR["scoring"]
+    R["results + read models"]
+    N["notifications"]
+  end
+  SVC <-->|"events: outbox relay and consumer groups"| S[("Redis Streams")]
+  SVC -->|"jobs"| Q[("BullMQ queues")]
+  Q --> W["workers, one kind per service, scalable"]
+  SVC --> DB[("PostgreSQL")]
+  SVC --> O[("Object store, S3 API")]
+  SIM["Simulators: payment gateway, SMS, WhatsApp and email, departments, scanning hub"] <--> SVC

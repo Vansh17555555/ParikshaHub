@@ -6,6 +6,7 @@ x-env: &env
   AUTH_SECRET: ${AUTH_SECRET:-local-dev-auth-secret}
   INTERNAL_KEY: ${INTERNAL_KEY:-local-dev-internal-key}
   DEMO_PASSWORD: ${DEMO_PASSWORD:-demo1234}
+  ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
   PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
   ALLOW_RESET: ${ALLOW_RESET:-true}
   RESULT_SMS_LIMIT: ${RESULT_SMS_LIMIT:-180000}
