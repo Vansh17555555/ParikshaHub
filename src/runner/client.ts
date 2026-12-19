@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { call } from '../shared/http';
-import { serviceUrl } from '../shared/config';
+import { num, serviceUrl } from '../shared/config';
 import { Role, sign } from '../shared/auth';
 import { sleep } from '../shared/chaos';
 
@@ -20,7 +20,7 @@ export const audit = (service: string) => internal(service, service.startsWith('
 export const control = (sim: string, settings: object) => internal(sim, '/control', settings);
 
 export async function waitFor<T>(what: string, fn: () => Promise<T | false | null | undefined>, timeoutMs = 90_000): Promise<T> {
-  const end = Date.now() + timeoutMs;
+  const end = Date.now() + timeoutMs * num('WAIT_SCALE', 1); // slow machines wait longer
   let last = '';
   for (;;) {
     try { const v = await fn(); if (v) return v; } catch (e: any) { last = e.message; }

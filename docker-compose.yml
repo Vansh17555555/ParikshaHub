@@ -20,9 +20,12 @@ x-app: &app
   restart: unless-stopped
   healthcheck:
     test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
-    interval: 3s
-    timeout: 3s
-    retries: 40
+    # Checked often while starting, rarely afterwards: each check costs CPU on a small server.
+    interval: 30s
+    start_interval: 3s
+    start_period: 10m
+    timeout: 15s
+    retries: 5
   depends_on:
     postgres: { condition: service_healthy }
     redis: { condition: service_healthy }
@@ -207,6 +210,7 @@ services:
       <<: *env
       SERVICE: seed
       DEMO_APPLICANTS: ${DEMO_APPLICANTS:-300}
+      WAIT_SCALE: ${WAIT_SCALE:-10}
     restart: on-failure
     depends_on:
       applications: { condition: service_healthy }
