@@ -3,7 +3,7 @@
 Exam platform for the fictional Saptagiri State Recruitment Board: application, fee, centre allocation, admit cards, sheet upload, scoring, objections, results and notifications.
 
 - **Live URL:** https://34-93-106-140.sslip.io (demo logins below; a small server, so the first pages can be slow)
-- **Walkthrough video:** _not recorded yet_
+- **Walkthrough video:** https://www.loom.com/share/820f1d60edd74444a215abefe72d9e81
 
 ## Run it
 
